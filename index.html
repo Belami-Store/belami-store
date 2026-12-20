@@ -141,6 +141,7 @@
                     <li class="nav-item"><a href="#" onclick="openCategoryView('gifts')">هدايا</a></li>
                     <li class="nav-item"><a href="#" onclick="openCategoryView('hospitality')">بكجات ضيافة</a></li>
                     <li class="nav-item"><a href="#" onclick="openCategoryView('corporate')">هدايا الشركات</a></li>
+                    <li class="nav-item"><a href="#" onclick="openCategoryView('sugar_free')">خالية من السكر المضاف</a></li>
                     <li class="nav-item"><a href="#contact" onclick="navigateTo('home'); scrollToSection('contact')">اتصل بنا</a></li>
                     <li class="nav-item" id="nav-customer-item"><a href="#" onclick="handleCustomerNavClick()"><i class="fa-regular fa-user" style="margin-left:6px;"></i> <span id="nav-customer-mobile-label">تسجيل الدخول / حسابي</span></a></li>
                 </ul>
@@ -148,6 +149,9 @@
 
             <!-- Actions (Left side in RTL) -->
             <div class="nav-actions">
+                <button id="lang-toggle-btn" onclick="toggleStoreLanguage()" title="Switch Language / تغيير اللغة" style="background: rgba(184, 144, 71, 0.12); color: var(--primary); border: 1px solid rgba(184, 144, 71, 0.35); padding: 6px 11px; border-radius: 20px; font-weight: 800; font-size: 0.78rem; cursor: pointer; font-family: 'Tajawal', sans-serif; display: inline-flex; align-items: center; gap: 5px;">
+                    <i class="fa-solid fa-globe"></i> <span id="lang-toggle-label">EN</span>
+                </button>
                 <!-- Admin access: hidden - open via URL: be-lami.netlify.app#admin -->
                 <a href="#admin" onclick="navigateTo('admin')" class="user-action-btn" title="لوحة التحكم" style="display:none; color: var(--text-gold);"><i class="fa-solid fa-lock"></i></a>
                 <button class="customer-nav-btn" id="customer-nav-btn" onclick="handleCustomerNavClick()" title="تسجيل الدخول / حسابي">
@@ -234,6 +238,13 @@
                             <img src="assets/corporate_gift.jpg" alt="Corporate | هدايا الشركات">
                         </div>
                         <h3>هدايا الشركات</h3>
+                    </div>
+
+                    <div class="menu-cat-card" onclick="openCategoryView('sugar_free')">
+                        <div class="menu-cat-img-wrapper">
+                            <img src="assets/sugar_free_chocolate.jpg" alt="Sugar Free Chocolate | شوكولاتة خالية من السكر المضاف">
+                        </div>
+                        <h3>خالية من السكر المضاف</h3>
                     </div>
                 </div>
                 <div style="text-align: center; margin-top: 40px;">

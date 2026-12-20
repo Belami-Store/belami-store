@@ -297,6 +297,15 @@ document.addEventListener('input', function(e) {
         <i class="fa-solid fa-search"></i>
         <input type="text" placeholder="ابحث باسم المنتج..." oninput="searchProducts(this.value)">
       </div>
+      <select id="product-category-filter" onchange="renderProducts()" style="padding:10px 14px;border:2px solid #e8eef3;border-radius:10px;font-family:'Tajawal',sans-serif;font-size:.88rem;font-weight:700;color:#1a1a2e;background:#fff;">
+        <option value="all">جميع التصنيفات</option>
+        <option value="boxes">بوكسات</option>
+        <option value="trays">صواني</option>
+        <option value="gifts">هدايا</option>
+        <option value="hospitality">بكجات ضيافة</option>
+        <option value="corporate">هدايا الشركات</option>
+        <option value="sugar_free">شوكولاتة خالية من السكر المضاف</option>
+      </select>
       <div style="display:flex;gap:8px;margin:0 15px;">
         <button class="btn btn-outline btn-sm" id="view-grid-btn" onclick="setProductView('grid')" style="background:#e8eef3" title="عرض شبكة"><i class="fa-solid fa-table-cells"></i></button>
         <button class="btn btn-outline btn-sm" id="view-list-btn" onclick="setProductView('list')" title="عرض قائمة"><i class="fa-solid fa-list"></i></button>
@@ -507,18 +516,41 @@ document.addEventListener('input', function(e) {
     </div>
 
     <div class="form-group">
-      <label>الفئة</label>
+      <label>التصنيف / الفئة</label>
       <select id="edit-cat">
         <option value="boxes">بوكسات</option>
         <option value="trays">صواني</option>
         <option value="gifts">هدايا</option>
         <option value="hospitality">بكجات ضيافة</option>
         <option value="corporate">هدايا الشركات</option>
+        <option value="sugar_free">شوكولاتة خالية من السكر المضاف</option>
       </select>
     </div>
-    <div style="display:flex;gap:20px;margin-bottom:14px">
-      <div class="toggle-row"><label class="switch"><input type="checkbox" id="edit-new"><span class="slider"></span></label><span style="font-size:.88rem;font-weight:700">منتج جديد 🆕</span></div>
-      <div class="toggle-row"><label class="switch"><input type="checkbox" id="edit-sale"><span class="slider"></span></label><span style="font-size:.88rem;font-weight:700">عرض مميز 🔥</span></div>
+    <div class="form-group">
+      <label>وصف / تعريف بسيط للمنتج</label>
+      <textarea id="edit-desc" rows="3" placeholder="اكتب تعريفاً بسيطاً وجذاباً للمنتج..." style="resize:vertical;"></textarea>
+    </div>
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <span style="font-size:.82rem;font-weight:800;color:#1a1a2e;"><i class="fa-solid fa-language" style="color:#1a7fbd;"></i> الترجمة الإنجليزية (تلقائية أو يدوية)</span>
+        <button type="button" id="btn-auto-translate" class="btn btn-outline btn-sm" onclick="autoTranslateModalFields()" style="padding:5px 10px;font-size:.76rem;">
+          <i class="fa-solid fa-wand-magic-sparkles" style="color:#c9a96e;"></i> ترجمة تلقائية الآن
+        </button>
+      </div>
+      <div class="form-group" style="margin-bottom:10px;">
+        <label style="font-size:.76rem;">اسم المنتج بالإنجليزية (Product Name EN)</label>
+        <input type="text" id="edit-name-en" placeholder="Auto-translated or type in English..." dir="ltr">
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label style="font-size:.76rem;">الوصف بالإنجليزية (Description EN)</label>
+        <textarea id="edit-desc-en" rows="2" placeholder="Auto-translated or type in English..." dir="ltr" style="resize:vertical;"></textarea>
+      </div>
+    </div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:14px">
+      <div class="toggle-row" style="margin-bottom:0"><label class="switch"><input type="checkbox" id="edit-new"><span class="slider"></span></label><span style="font-size:.85rem;font-weight:700">منتج جديد 🆕</span></div>
+      <div class="toggle-row" style="margin-bottom:0"><label class="switch"><input type="checkbox" id="edit-sale"><span class="slider"></span></label><span style="font-size:.85rem;font-weight:700">عرض مميز 🔥</span></div>
+      <div class="toggle-row" style="margin-bottom:0"><label class="switch"><input type="checkbox" id="edit-outofstock"><span class="slider"></span></label><span style="font-size:.85rem;font-weight:700;color:#e53e3e">نفذ من المخزون 🚫</span></div>
+      <div class="toggle-row" style="margin-bottom:0"><label class="switch"><input type="checkbox" id="edit-hidden"><span class="slider"></span></label><span style="font-size:.85rem;font-weight:700;color:#64748b">إخفاء من المتجر 🙈</span></div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal()">إلغاء</button>
@@ -950,7 +982,7 @@ async function loadProducts(){
   else allProducts=JSON.parse(localStorage.getItem('local_db_products')||'[]');
 }
 
-const CAT={boxes:'بوكسات',trays:'صواني',gifts:'هدايا',hospitality:'ضيافة',corporate:'شركات'};
+const CAT={boxes:'بوكسات',trays:'صواني',gifts:'هدايا',hospitality:'ضيافة',corporate:'شركات',sugar_free:'خالية من السكر المضاف'};
 
 // ── PRODUCT VIEW LOGIC ──
 let productViewMode = 'grid';
@@ -965,7 +997,7 @@ function renderProducts(search=''){
   const searchStr = document.querySelector('.search-box input').value.toLowerCase();
   const cat = document.getElementById('product-category-filter') ? document.getElementById('product-category-filter').value : 'all';
   let list = allProducts;
-  if(searchStr) list = list.filter(p=>p.name.toLowerCase().includes(searchStr));
+  if(searchStr) list = list.filter(p=>(p.name||'').toLowerCase().includes(searchStr) || (p.description||'').toLowerCase().includes(searchStr));
   if(cat !== 'all') list = list.filter(p=>p.category === cat);
   document.getElementById('products-count-bar').textContent=list.length+' منتج';
   const container = document.getElementById('products-grid');
@@ -977,23 +1009,32 @@ function renderProducts(search=''){
 
   if(productViewMode === 'grid') {
     container.style.display = 'grid';
-    container.innerHTML=list.map(p=>`
-      <div class="product-card">
-        <img class="product-card-img" src="${p.image}" alt="${p.name}" onerror="this.style.background='#f0e6d3';this.src='data:image/svg+xml,<svg xmlns=\\'http://www.w3.org/2000/svg\\' width=\\'260\\' height=\\'160\\'><rect fill=\\'%23f0e6d3\\' width=\\'260\\' height=\\'160\\'/><text x=\\'50%25\\' y=\\'55%25\\' text-anchor=\\'middle\\' font-size=\\'40\\'>🍫</text></svg>'">
+    container.innerHTML=list.map(p=>{
+      const shortDesc = p.description ? (p.description.length > 55 ? p.description.slice(0,55)+'...' : p.description) : '';
+      return `
+      <div class="product-card" style="${p.isHidden?'opacity:0.65;border:1px dashed #94a3b8;':''}">
+        <img class="product-card-img" src="${p.image}" alt="${p.name}" style="${p.isOutOfStock?'filter:grayscale(60%);':''}" onerror="this.style.background='#f0e6d3';this.src='data:image/svg+xml,<svg xmlns=\\'http://www.w3.org/2000/svg\\' width=\\'260\\' height=\\'160\\'><rect fill=\\'%23f0e6d3\\' width=\\'260\\' height=\\'160\\'/><text x=\\'50%25\\' y=\\'55%25\\' text-anchor=\\'middle\\' font-size=\\'40\\'>🍫</text></svg>'">
         <div class="product-card-body">
           <div class="product-card-name">${p.name}</div>
+          ${shortDesc?`<div style="font-size:.75rem;color:#64748b;margin-bottom:6px;line-height:1.4;">${shortDesc}</div>`:''}
           <div class="product-card-meta">
             <div class="product-card-price">${p.price} <img src='assets/sar.png' class='currency-icon' alt='SAR'></div>
             <span style="background:#f0f4f8;color:#555;padding:3px 10px;border-radius:20px;font-size:.72rem;font-weight:700">${CAT[p.category]||p.category}</span>
           </div>
-          ${p.isNew?'<span style="background:#e8f5e9;color:#2e7d32;padding:2px 8px;border-radius:20px;font-size:.72rem;font-weight:700;margin-top:6px;display:inline-block">جديد ✨</span>':''}
-          ${p.isSale?'<span style="background:#fff3e0;color:#e65100;padding:2px 8px;border-radius:20px;font-size:.72rem;font-weight:700;margin-top:6px;display:inline-block;margin-right:4px">عرض 🔥</span>':''}
+          <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;">
+            ${p.isNew?'<span style="background:#e8f5e9;color:#2e7d32;padding:2px 8px;border-radius:20px;font-size:.7rem;font-weight:700;">جديد ✨</span>':''}
+            ${p.isSale?'<span style="background:#fff3e0;color:#e65100;padding:2px 8px;border-radius:20px;font-size:.7rem;font-weight:700;">عرض 🔥</span>':''}
+            ${p.isOutOfStock?'<span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:20px;font-size:.7rem;font-weight:700;">نفذ من المخزون 🚫</span>':''}
+            ${p.isHidden?'<span style="background:#e2e8f0;color:#475569;padding:2px 8px;border-radius:20px;font-size:.7rem;font-weight:700;">مخفي 🙈</span>':''}
+          </div>
           <div class="product-card-actions">
             <button class="btn btn-primary btn-sm" style="flex:1" onclick="openEditModal(${p.id})"><i class="fa-solid fa-pen"></i> تعديل</button>
+            <button class="btn btn-outline btn-sm" onclick="toggleProductHidden(${p.id})" title="${p.isHidden?'إظهار في المتجر':'إخفاء من المتجر'}" style="${p.isHidden?'background:#e2e8f0;color:#1e293b;':''}"><i class="fa-solid ${p.isHidden?'fa-eye-slash':'fa-eye'}"></i></button>
+            <button class="btn btn-outline btn-sm" onclick="toggleProductStock(${p.id})" title="${p.isOutOfStock?'تفعيل التوفر بالمخزون':'تحديد كـ نفذ من المخزون'}" style="${p.isOutOfStock?'background:#fee2e2;color:#b91c1c;border-color:#fca5a5;':''}"><i class="fa-solid ${p.isOutOfStock?'fa-ban':'fa-box'}"></i></button>
             <button class="btn btn-danger btn-sm" onclick="deleteProduct(${p.id})"><i class="fa-solid fa-trash"></i></button>
           </div>
         </div>
-      </div>`).join('');
+      </div>`;}).join('');
   } else {
     container.style.display = 'block';
     container.innerHTML=`
@@ -1011,18 +1052,27 @@ function renderProducts(search=''){
           </thead>
           <tbody>
             ${list.map(p=>`
-              <tr>
+              <tr style="${p.isHidden?'opacity:0.6;':''}">
                 <td><img src="${p.image}" style="width:45px;height:45px;border-radius:10px;object-fit:cover;border:1px solid #e8eef3;" onerror="this.style.background='#f0e6d3';this.src='data:image/svg+xml,<svg xmlns=\\'http://www.w3.org/2000/svg\\' width=\\'45\\' height=\\'45\\'><rect fill=\\'%23f0e6d3\\' width=\\'45\\' height=\\'45\\'/><text x=\\'50%25\\' y=\\'55%25\\' text-anchor=\\'middle\\' font-size=\\'16\\'>🍫</text></svg>'"></td>
-                <td style="font-weight:700;color:#1a1a2e;">${p.name}</td>
+                <td>
+                  <div style="font-weight:700;color:#1a1a2e;">${p.name}</div>
+                  ${p.description?`<div style="font-size:.73rem;color:#64748b;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.description}</div>`:''}
+                </td>
                 <td><span style="background:#f0f4f8;color:#555;padding:3px 10px;border-radius:20px;font-size:.72rem;font-weight:700">${CAT[p.category]||p.category}</span></td>
                 <td style="color:#c9a96e;font-weight:800;">${p.price} <img src='assets/sar.png' class='currency-icon' alt='SAR'></td>
                 <td>
                   ${p.isNew?'<span style="background:#e8f5e9;color:#2e7d32;padding:2px 8px;border-radius:20px;font-size:.72rem;font-weight:700;display:inline-block">جديد ✨</span>':''}
                   ${p.isSale?'<span style="background:#fff3e0;color:#e65100;padding:2px 8px;border-radius:20px;font-size:.72rem;font-weight:700;display:inline-block;margin-right:4px">عرض 🔥</span>':''}
+                  ${p.isOutOfStock?'<span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:20px;font-size:.72rem;font-weight:700;display:inline-block;margin-right:4px">نفذت الكمية 🚫</span>':''}
+                  ${p.isHidden?'<span style="background:#e2e8f0;color:#475569;padding:2px 8px;border-radius:20px;font-size:.72rem;font-weight:700;display:inline-block;margin-right:4px">مخفي 🙈</span>':''}
                 </td>
                 <td>
-                  <button class="btn btn-primary btn-sm" onclick="openEditModal(${p.id})"><i class="fa-solid fa-pen"></i></button>
-                  <button class="btn btn-danger btn-sm" onclick="deleteProduct(${p.id})"><i class="fa-solid fa-trash"></i></button>
+                  <div style="display:flex;gap:5px;align-items:center;">
+                    <button class="btn btn-primary btn-sm" onclick="openEditModal(${p.id})" title="تعديل"><i class="fa-solid fa-pen"></i></button>
+                    <button class="btn btn-outline btn-sm" onclick="toggleProductHidden(${p.id})" title="${p.isHidden?'إظهار':'إخفاء'}" style="${p.isHidden?'background:#e2e8f0;color:#1e293b;':''}"><i class="fa-solid ${p.isHidden?'fa-eye-slash':'fa-eye'}"></i></button>
+                    <button class="btn btn-outline btn-sm" onclick="toggleProductStock(${p.id})" title="${p.isOutOfStock?'متوفر':'نفذ من المخزون'}" style="${p.isOutOfStock?'background:#fee2e2;color:#b91c1c;border-color:#fca5a5;':''}"><i class="fa-solid fa-ban"></i></button>
+                    <button class="btn btn-danger btn-sm" onclick="deleteProduct(${p.id})" title="حذف"><i class="fa-solid fa-trash"></i></button>
+                  </div>
                 </td>
               </tr>
             `).join('')}
@@ -1033,16 +1083,84 @@ function renderProducts(search=''){
   }
 }
 
+async function toggleProductHidden(id){
+  const idx = allProducts.findIndex(x=>x.id===id);
+  if(idx === -1) return;
+  allProducts[idx].isHidden = !allProducts[idx].isHidden;
+  await dbSet('products', allProducts);
+  localStorage.setItem('local_db_products', JSON.stringify(allProducts));
+  renderProducts();
+  toast(allProducts[idx].isHidden ? '🙈 تم إخفاء المنتج من المتجر' : '👁️ تم إظهار المنتج في المتجر');
+}
+
+async function toggleProductStock(id){
+  const idx = allProducts.findIndex(x=>x.id===id);
+  if(idx === -1) return;
+  allProducts[idx].isOutOfStock = !allProducts[idx].isOutOfStock;
+  await dbSet('products', allProducts);
+  localStorage.setItem('local_db_products', JSON.stringify(allProducts));
+  renderProducts();
+  toast(allProducts[idx].isOutOfStock ? '🚫 تم تحديد المنتج كـ نفذ من المخزون' : '✅ المنتج متوفر الآن في المخزون');
+}
+
+async function translateArToEn(text){
+  const clean = (text||'').replace(/<[^>]*>?/gm,'').trim();
+  if(!clean) return '';
+  try {
+    const r1 = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=ar&tl=en&dt=t&q=${encodeURIComponent(clean)}`);
+    if(r1.ok){
+      const d1 = await r1.json();
+      if(Array.isArray(d1) && Array.isArray(d1[0])){
+        const out = d1[0].map(part=>part[0]).join('').trim();
+        if(out) return out;
+      }
+    }
+  } catch(e){}
+  try {
+    const r2 = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean)}&langpair=ar|en`);
+    if(r2.ok){
+      const d2 = await r2.json();
+      if(d2 && d2.responseData && d2.responseData.translatedText) return d2.responseData.translatedText.trim();
+    }
+  } catch(e){}
+  return '';
+}
+
+async function autoTranslateModalFields(){
+  const nameAr = document.getElementById('edit-name').value.trim();
+  const descAr = document.getElementById('edit-desc').value.trim();
+  if(!nameAr && !descAr){ toast('⚠️ اكتب اسم المنتج أو الوصف بالعربي أولاً'); return; }
+  const btn = document.getElementById('btn-auto-translate');
+  const prev = btn ? btn.innerHTML : '';
+  if(btn){ btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري الترجمة...'; }
+  try {
+    const [enName, enDesc] = await Promise.all([
+      nameAr ? translateArToEn(nameAr) : Promise.resolve(''),
+      descAr ? translateArToEn(descAr) : Promise.resolve('')
+    ]);
+    if(enName) document.getElementById('edit-name-en').value = enName;
+    if(enDesc) document.getElementById('edit-desc-en').value = enDesc;
+    toast((enName || enDesc) ? '✅ تمت الترجمة التلقائية بنجاح!' : '⚠️ تعذر الاتصال بخدمة الترجمة، يمكنك الكتابة يدوياً');
+  } finally {
+    if(btn){ btn.disabled = false; btn.innerHTML = prev; }
+  }
+}
 
 function searchProducts(q){ renderProducts(q); }
 
 function openAddModal(){
   editingId=null;
   document.getElementById('modal-title').textContent='إضافة منتج جديد';
-  ['edit-name','edit-price','edit-orig','edit-img'].forEach(id=>document.getElementById(id).value=''); if(document.getElementById('edit-img-preview')) document.getElementById('edit-img-preview').src='assets/chocolate_tray.jpg'; if(document.getElementById('edit-img-file')) document.getElementById('edit-img-file').value='';
+  ['edit-name','edit-price','edit-orig','edit-img','edit-desc','edit-name-en','edit-desc-en'].forEach(id=>{
+    const el=document.getElementById(id); if(el) el.value='';
+  });
+  if(document.getElementById('edit-img-preview')) document.getElementById('edit-img-preview').src='assets/chocolate_tray.jpg';
+  if(document.getElementById('edit-img-file')) document.getElementById('edit-img-file').value='';
   document.getElementById('edit-cat').value='boxes';
   document.getElementById('edit-new').checked=false;
   document.getElementById('edit-sale').checked=false;
+  document.getElementById('edit-outofstock').checked=false;
+  document.getElementById('edit-hidden').checked=false;
   document.getElementById('modal-overlay').classList.add('open');
 }
 
@@ -1051,13 +1169,20 @@ function openEditModal(id){
   editingId=id;
   document.getElementById('modal-title').textContent='تعديل منتج';
   document.getElementById('edit-id').value=id;
-  document.getElementById('edit-name').value=p.name;
-  document.getElementById('edit-price').value=p.price;
+  document.getElementById('edit-name').value=p.name||'';
+  document.getElementById('edit-price').value=p.price||'';
   document.getElementById('edit-orig').value=p.originalPrice||'';
-  document.getElementById('edit-img').value=p.image; if(document.getElementById('edit-img-preview')) document.getElementById('edit-img-preview').src=p.image||'assets/chocolate_tray.jpg'; if(document.getElementById('edit-img-file')) document.getElementById('edit-img-file').value='';
-  document.getElementById('edit-cat').value=p.category;
+  document.getElementById('edit-img').value=p.image||'';
+  if(document.getElementById('edit-img-preview')) document.getElementById('edit-img-preview').src=p.image||'assets/chocolate_tray.jpg';
+  if(document.getElementById('edit-img-file')) document.getElementById('edit-img-file').value='';
+  document.getElementById('edit-cat').value=p.category||'boxes';
+  document.getElementById('edit-desc').value=(p.description||'').replace(/<[^>]*>?/gm,'');
+  document.getElementById('edit-name-en').value=p.nameEn||'';
+  document.getElementById('edit-desc-en').value=p.descriptionEn||'';
   document.getElementById('edit-new').checked=!!p.isNew;
   document.getElementById('edit-sale').checked=!!p.isSale;
+  document.getElementById('edit-outofstock').checked=!!p.isOutOfStock;
+  document.getElementById('edit-hidden').checked=!!p.isHidden;
   document.getElementById('modal-overlay').classList.add('open');
 }
 
@@ -1067,12 +1192,31 @@ async function saveProduct(){
   const name=document.getElementById('edit-name').value.trim();
   const price=parseFloat(document.getElementById('edit-price').value)||0;
   if(!name||!price){toast('⚠️ أدخل اسم المنتج والسعر');return;}
+  const description=document.getElementById('edit-desc').value.trim();
+  let nameEn=document.getElementById('edit-name-en').value.trim();
+  let descriptionEn=document.getElementById('edit-desc-en').value.trim();
+  if(!nameEn) nameEn = await translateArToEn(name);
+  if(!descriptionEn && description) descriptionEn = await translateArToEn(description);
+  const payload = {
+    name,
+    price,
+    originalPrice:parseFloat(document.getElementById('edit-orig').value)||null,
+    image:document.getElementById('edit-img').value.trim(),
+    category:document.getElementById('edit-cat').value,
+    description,
+    nameEn,
+    descriptionEn,
+    isNew:document.getElementById('edit-new').checked,
+    isSale:document.getElementById('edit-sale').checked,
+    isOutOfStock:document.getElementById('edit-outofstock').checked,
+    isHidden:document.getElementById('edit-hidden').checked
+  };
   if(editingId){
     const idx=allProducts.findIndex(x=>x.id===editingId);
-    allProducts[idx]={...allProducts[idx],name,price,originalPrice:parseFloat(document.getElementById('edit-orig').value)||null,image:document.getElementById('edit-img').value.trim(),category:document.getElementById('edit-cat').value,isNew:document.getElementById('edit-new').checked,isSale:document.getElementById('edit-sale').checked};
+    allProducts[idx]={...allProducts[idx],...payload};
   } else {
     const newId=Math.max(0,...allProducts.map(p=>p.id))+1;
-    allProducts.push({id:newId,name,price,originalPrice:parseFloat(document.getElementById('edit-orig').value)||null,image:document.getElementById('edit-img').value.trim()||'assets/chocolate_tray.jpg',category:document.getElementById('edit-cat').value,isNew:document.getElementById('edit-new').checked,isSale:document.getElementById('edit-sale').checked,description:''});
+    allProducts.push({id:newId,...payload,image:payload.image||'assets/chocolate_tray.jpg'});
   }
   await dbSet('products',allProducts);
   localStorage.setItem('local_db_products',JSON.stringify(allProducts));

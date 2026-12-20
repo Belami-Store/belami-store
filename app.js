@@ -295,7 +295,7 @@ const defaultProducts = [
         name: "شوكولاتة خالية من السكر المضاف",
         description: "شوكولاتة بلجيكية فاخرة ولذيذة خالية تماماً من السكر المضاف, معدة خصيصاً للراغبين في بدائل صحية دون المساومة على المذاق الغني والفاخر. الحد الأدنى للطلب هو نصف كيلو (500 جرام).",
         price: 220,
-        category: "boxes",
+        category: "sugar_free",
         image: "assets/sugar_free_chocolate.jpg",
         badge: "صحي / دايت",
         options: [
@@ -353,7 +353,8 @@ let storeSettings = {
         { id: "trays", name: "صواني" },
         { id: "gifts", name: "هدايا" },
         { id: "hospitality", name: "بكجات ضيافة" },
-        { id: "corporate", name: "هدايا الشركات" }
+        { id: "corporate", name: "هدايا الشركات" },
+        { id: "sugar_free", name: "خالية من السكر المضاف" }
     ],
     moyasarKey: "pk_live_VMv3nn7eW1L3Ryxa2iGmLodL4GGn6HEmNC6GUnGj",
     tapKey: "pk_test_V32tNaCg6sbZPH9q5J0SdA0E", // Sandbox default
@@ -529,11 +530,12 @@ function applyStoreSettings() {
     // Update category nav
     const navMenu = document.getElementById('nav-menu');
     if (navMenu) {
-        let navHtml = `<li class="nav-item active" id="nav-home-link"><a href="#" onclick="navigateTo('home')">الرئيسية</a></li>`;
+        const isEn = (typeof storeLang !== 'undefined' && storeLang === 'en');
+        let navHtml = `<li class="nav-item active" id="nav-home-link"><a href="#" onclick="navigateTo('home')">${isEn ? 'Home' : 'الرئيسية'}</a></li>`;
         storeSettings.categories.forEach(cat => {
-            navHtml += `<li class="nav-item"><a href="#" onclick="openCategoryView('${cat.id}')">${cat.name}</a></li>`;
+            navHtml += `<li class="nav-item"><a href="#" onclick="openCategoryView('${cat.id}')">${getCategoryName(cat.id)}</a></li>`;
         });
-        navHtml += `<li class="nav-item"><a href="#contact" onclick="navigateTo('home'); scrollToSection('contact')">اتصل بنا</a></li>`;
+        navHtml += `<li class="nav-item"><a href="#contact" onclick="navigateTo('home'); scrollToSection('contact')">${isEn ? 'Contact Us' : 'اتصل بنا'}</a></li>`;
         navMenu.innerHTML = navHtml;
     }
     
@@ -711,11 +713,19 @@ async function syncCloudData() {
         const freshSettings = await dbFetch('settings', null);
         if (freshSettings) {
             storeSettings = { ...storeSettings, ...freshSettings };
+            ensureSugarFreeCategory();
             localStorage.setItem('local_db_settings', JSON.stringify(storeSettings));
             applyStoreSettings();
         }
     } catch (e) {
         console.warn("Firebase sync error:", e);
+    }
+}
+
+function ensureSugarFreeCategory() {
+    if (!storeSettings || !Array.isArray(storeSettings.categories)) return;
+    if (!storeSettings.categories.some(c => c && c.id === 'sugar_free')) {
+        storeSettings.categories.push({ id: "sugar_free", name: "خالية من السكر المضاف" });
     }
 }
 
@@ -730,9 +740,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             { id: "trays", name: "صواني" },
             { id: "gifts", name: "هدايا" },
             { id: "hospitality", name: "بكجات ضيافة" },
-            { id: "corporate", name: "هدايا الشركات" }
+            { id: "corporate", name: "هدايا الشركات" },
+            { id: "sugar_free", name: "خالية من السكر المضاف" }
         ];
     }
+    ensureSugarFreeCategory();
     if (!storeSettings.moyasarKey) {
         storeSettings.moyasarKey = "pk_live_VMv3nn7eW1L3Ryxa2iGmLodL4GGn6HEmNC6GUnGj";
     }
@@ -834,13 +846,16 @@ function renderProducts() {
 
     grid.innerHTML = "";
 
-    // Filter products based on activeCategory
+    // Filter out hidden products and filter by activeCategory
+    const visibleProducts = products.filter(p => !p.isHidden);
     const filtered = activeCategory === 'all' 
-        ? products 
-        : products.filter(p => p.category === activeCategory);
+        ? visibleProducts 
+        : visibleProducts.filter(p => p.category === activeCategory);
+
+    const isEn = (typeof storeLang !== 'undefined' && storeLang === 'en');
 
     if (filtered.length === 0) {
-        grid.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-muted); font-size: 0.95rem;">لا توجد منتجات في هذا القسم حالياً.</div>`;
+        grid.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-muted); font-size: 0.95rem;">${isEn ? 'No products available in this category yet.' : 'لا توجد منتجات في هذا القسم حالياً.'}</div>`;
         return;
     }
 
@@ -848,27 +863,30 @@ function renderProducts() {
         const card = document.createElement("div");
         card.className = "product-card";
         
-        let badgeHtml = p.badge ? `<span class="product-badge">${p.badge}</span>` : '';
+        const displayName = getLocalizedProductField(p, 'name');
+        const displayDesc = getLocalizedProductField(p, 'description');
+        const badgeText = isEn && p.badge ? translateBadgeText(p.badge) : p.badge;
+        let badgeHtml = badgeText ? `<span class="product-badge">${badgeText}</span>` : '';
         
         let buttonHtml = '';
         if (p.isOutOfStock) {
             buttonHtml = `
                 <div style="display: flex; align-items: center; gap: 6px;">
-                    <button class="btn-icon" onclick="shareProduct(${p.id}, event)" title="مشاركة المنتج" aria-label="مشاركة المنتج" style="width: 36px; height: 36px; font-size: 0.9rem; background: rgba(184, 144, 71, 0.08); color: var(--primary); border: 1px solid rgba(184, 144, 71, 0.25);">
+                    <button class="btn-icon" onclick="shareProduct(${p.id}, event)" title="${isEn ? 'Share Product' : 'مشاركة المنتج'}" aria-label="Share" style="width: 36px; height: 36px; font-size: 0.9rem; background: rgba(184, 144, 71, 0.08); color: var(--primary); border: 1px solid rgba(184, 144, 71, 0.25);">
                         <i class="fa-solid fa-share-nodes"></i>
                     </button>
                     <button class="btn btn-secondary" style="border-color: #ddd; color: #999; cursor: not-allowed; padding: 6px 14px; font-size: 0.9rem;" disabled>
-                        نفدت الكمية
+                        ${isEn ? 'Out of Stock' : 'نفدت الكمية'}
                     </button>
                 </div>
             `;
         } else {
             buttonHtml = `
                 <div style="display: flex; align-items: center; gap: 6px;">
-                    <button class="btn-icon" onclick="shareProduct(${p.id}, event)" title="مشاركة المنتج" aria-label="مشاركة المنتج" style="width: 36px; height: 36px; font-size: 0.9rem; background: rgba(184, 144, 71, 0.08); color: var(--primary); border: 1px solid rgba(184, 144, 71, 0.25);">
+                    <button class="btn-icon" onclick="shareProduct(${p.id}, event)" title="${isEn ? 'Share Product' : 'مشاركة المنتج'}" aria-label="Share" style="width: 36px; height: 36px; font-size: 0.9rem; background: rgba(184, 144, 71, 0.08); color: var(--primary); border: 1px solid rgba(184, 144, 71, 0.25);">
                         <i class="fa-solid fa-share-nodes"></i>
                     </button>
-                    <button class="btn-icon" onclick="addToCart(${p.id})" aria-label="إضافة إلى السلة">
+                    <button class="btn-icon" onclick="addToCart(${p.id})" aria-label="Add to Cart">
                         <i class="fa-solid fa-cart-plus"></i>
                     </button>
                 </div>
@@ -878,17 +896,17 @@ function renderProducts() {
         card.innerHTML = `
             ${badgeHtml}
             <a href="#product-${p.id}" class="product-img-wrapper" style="display: block; cursor: pointer; text-decoration: none;">
-                <img id="prod-card-img-${p.id}" alt="${p.name}" class="product-img" loading="lazy">
+                <img id="prod-card-img-${p.id}" alt="${displayName}" class="product-img" loading="lazy">
             </a>
             <div class="product-info">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; width: 100%;">
                     <span class="product-cat" style="margin-bottom: 0;">${getCategoryName(p.category)}</span>
-                    ${p.purchaseCount ? `<span style="font-size: 0.72rem; color: var(--text-gold); font-weight: bold; display: flex; align-items: center; gap: 3px;"><i class="fa-solid fa-fire"></i> بيع ${p.purchaseCount} مرة</span>` : ''}
+                    ${p.purchaseCount ? `<span style="font-size: 0.72rem; color: var(--text-gold); font-weight: bold; display: flex; align-items: center; gap: 3px;"><i class="fa-solid fa-fire"></i> ${isEn ? `Sold ${p.purchaseCount}x` : `بيع ${p.purchaseCount} مرة`}</span>` : ''}
                 </div>
                 <h3 class="product-name" style="transition: color 0.2s;">
-                    <a href="#product-${p.id}" style="color: inherit; text-decoration: none;">${p.name}</a>
+                    <a href="#product-${p.id}" style="color: inherit; text-decoration: none;" data-trans-name="${p.id}">${displayName}</a>
                 </h3>
-                <p class="product-desc">${p.description}</p>
+                <p class="product-desc" data-trans-desc="${p.id}">${displayDesc}</p>
                 <div class="product-footer">
                     <span class="product-price">
                     ${p.originalPrice ? `<span style="text-decoration: line-through; color: #a1a1aa; font-size: 0.8rem; margin-right: 5px;">${p.originalPrice}</span> <span style="color: #ef4444;">${p.price}</span>` : `${p.price}`}
@@ -926,14 +944,29 @@ function renderProducts() {
 }
 
 function getCategoryName(cat) {
-    const catNames = {
+    const isEn = (typeof storeLang !== 'undefined' && storeLang === 'en');
+    const catNamesAr = {
         'boxes': 'بوكسات',
         'trays': 'صواني',
         'gifts': 'هدايا',
         'hospitality': 'بكجات ضيافة',
-        'corporate': 'هدايا الشركات'
+        'corporate': 'هدايا الشركات',
+        'sugar_free': 'خالية من السكر المضاف'
     };
-    return catNames[cat] || cat;
+    const catNamesEn = {
+        'boxes': 'Boxes',
+        'trays': 'Trays',
+        'gifts': 'Gifts',
+        'hospitality': 'Hospitality Packages',
+        'corporate': 'Corporate Gifts',
+        'sugar_free': 'Sugar-Free Chocolate'
+    };
+    if (isEn) return catNamesEn[cat] || cat;
+    if (storeSettings && Array.isArray(storeSettings.categories)) {
+        const found = storeSettings.categories.find(c => c && c.id === cat);
+        if (found && found.name) return found.name;
+    }
+    return catNamesAr[cat] || cat;
 }
 
 // Filter & Open Standalone Category Shop View
@@ -942,26 +975,30 @@ function openCategoryView(category) {
     
     const titleElement = document.getElementById("store-view-title");
     const descElement = document.getElementById("store-view-desc");
+    const isEn = (typeof storeLang !== 'undefined' && storeLang === 'en');
     
     if (titleElement && descElement) {
         if (category === 'boxes') {
-            titleElement.textContent = "بوكساتنا";
-            descElement.textContent = "تشكيلة من بوكسات الشوكولاتة البلجيكية الفاخرة المنسقة بعناية";
+            titleElement.textContent = isEn ? "Our Boxes" : "بوكساتنا";
+            descElement.textContent = isEn ? "A curated collection of luxury Belgian chocolate boxes" : "تشكيلة من بوكسات الشوكولاتة البلجيكية الفاخرة المنسقة بعناية";
         } else if (category === 'trays') {
-            titleElement.textContent = "صوانينا";
-            descElement.textContent = "صواني التقديم والضيافة الراقية والمزينة لتناسب تجمعاتكم السعيدة";
+            titleElement.textContent = isEn ? "Our Trays" : "صوانينا";
+            descElement.textContent = isEn ? "Elegant hospitality and serving trays for your special gatherings" : "صواني التقديم والضيافة الراقية والمزينة لتناسب تجمعاتكم السعيدة";
         } else if (category === 'gifts') {
-            titleElement.textContent = "هدايانا";
-            descElement.textContent = "تنسيقات الهدايا المميزة والفاخرة للمناسبات الخاصة والإهداء";
+            titleElement.textContent = isEn ? "Our Gifts" : "هدايانا";
+            descElement.textContent = isEn ? "Luxury chocolate gift arrangements for special occasions" : "تنسيقات الهدايا المميزة والفاخرة للمناسبات الخاصة والإهداء";
         } else if (category === 'hospitality') {
-            titleElement.textContent = "ضيافتنا";
-            descElement.textContent = "بكجات ضيافة متكاملة بألذ النكهات المبتكرة لتناسب كافة الحفلات";
+            titleElement.textContent = isEn ? "Hospitality Packages" : "ضيافتنا";
+            descElement.textContent = isEn ? "Complete hospitality packages with signature flavors for all events" : "بكجات ضيافة متكاملة بألذ النكهات المبتكرة لتناسب كافة الحفلات";
         } else if (category === 'corporate') {
-            titleElement.textContent = "هدايا الشركات";
-            descElement.textContent = "حلول وتنسيقات مخصصة لهدايا قطاع الأعمال والشركات والمناسبات الرسمية";
+            titleElement.textContent = isEn ? "Corporate Gifts" : "هدايا الشركات";
+            descElement.textContent = isEn ? "Custom chocolate gifting solutions for businesses and corporate events" : "حلول وتنسيقات مخصصة لهدايا قطاع الأعمال والشركات والمناسبات الرسمية";
+        } else if (category === 'sugar_free') {
+            titleElement.textContent = isEn ? "Sugar-Free Chocolate" : "شوكولاتة خالية من السكر المضاف";
+            descElement.textContent = isEn ? "Rich, healthy Belgian chocolate crafted with zero added sugar" : "تشكيلة فاخرة من الشوكولاتة البلجيكية الخالية تماماً من السكر المضاف";
         } else {
-            titleElement.textContent = "منتجاتنا";
-            descElement.textContent = "تصفح تشكيلة بيلامي الكاملة والفاخرة من الشوكولاتة والحلويات";
+            titleElement.textContent = isEn ? "All Products" : "منتجاتنا";
+            descElement.textContent = isEn ? "Explore Belami's complete collection of luxury Belgian chocolates" : "تصفح تشكيلة بيلامي الكاملة والفاخرة من الشوكولاتة والحلويات";
         }
     }
     
@@ -1756,17 +1793,19 @@ let currentModalQty = 1;
 function openProductModal(productId) {
     trackProductView(productId);
     const product = products.find(p => p.id === productId);
-    if (!product) return;
+    if (!product || product.isHidden) return;
 
     currentModalProduct = product;
     currentModalQty = 1;
 
     // Set UI elements
+    const displayName = getLocalizedProductField(product, 'name');
+    const displayDesc = getLocalizedProductField(product, 'description');
     resolveImage(product.image, document.getElementById("modal-product-img"));
-    document.getElementById("modal-product-img").alt = product.name;
+    document.getElementById("modal-product-img").alt = displayName;
     document.getElementById("modal-product-cat").textContent = getCategoryName(product.category);
-    document.getElementById("modal-product-name").textContent = product.name;
-    document.getElementById("modal-product-desc").textContent = product.description;
+    document.getElementById("modal-product-name").textContent = displayName;
+    document.getElementById("modal-product-desc").textContent = displayDesc;
     document.getElementById("modal-qty").textContent = currentModalQty;
 
     // Populating multi-image thumbnail gallery
@@ -2490,13 +2529,24 @@ function playNotificationSound() {
 }
 
 function getCategoryName(catId) {
+    const isEn = (typeof storeLang !== 'undefined' && storeLang === 'en');
     const catMap = {
         'boxes': 'صناديق',
         'trays': 'صواني',
         'gifts': 'هدايا',
         'hospitality': 'بكجات ضيافة',
-        'corporate': 'هدايا الشركات'
+        'corporate': 'هدايا الشركات',
+        'sugar_free': 'خالية من السكر المضاف'
     };
+    const catMapEn = {
+        'boxes': 'Boxes',
+        'trays': 'Trays',
+        'gifts': 'Gifts',
+        'hospitality': 'Hospitality Packages',
+        'corporate': 'Corporate Gifts',
+        'sugar_free': 'Sugar-Free Chocolate'
+    };
+    if (isEn) return catMapEn[catId] || catId || '';
     if (storeSettings && Array.isArray(storeSettings.categories)) {
         const found = storeSettings.categories.find(c => c && c.id === catId);
         if (found && found.name) return found.name;
@@ -3613,6 +3663,155 @@ document.addEventListener('input', function(e) {
             e.target.value = val;
             e.target.dispatchEvent(new Event('input', {bubbles: true})); // re-trigger for frameworks/handlers
         }
+    }
+});
+
+// ==========================================
+// 🌐 AUTO-TRANSLATION ENGINE (AR <-> EN)
+// ==========================================
+let storeLang = localStorage.getItem('belami_lang') || 'ar';
+let transCache = {};
+try { transCache = JSON.parse(localStorage.getItem('belami_trans_cache') || '{}'); } catch(e) { transCache = {}; }
+
+function saveTransCache() {
+    try { localStorage.setItem('belami_trans_cache', JSON.stringify(transCache)); } catch(e) {}
+}
+
+function translateBadgeText(badge) {
+    if (!badge) return '';
+    const map = {
+        'الأكثر طلباً': 'Best Seller',
+        'الأكثر مبيعاً': 'Top Seller',
+        'بالطلب': 'Made to Order',
+        'صحي / دايت': 'Healthy / Diet',
+        'جديد ☕': 'New ☕',
+        'جديد ✨': 'New ✨',
+        'عرض 🔥': 'Offer 🔥'
+    };
+    return map[badge] || badge;
+}
+
+function getLocalizedProductField(p, field) {
+    if (!p) return '';
+    if (storeLang !== 'en') return p[field] || '';
+    const enField = field === 'name' ? 'nameEn' : 'descriptionEn';
+    if (p[enField] && p[enField].trim()) return p[enField];
+    const src = (p[field] || '').replace(/<[^>]*>?/gm, '').trim();
+    if (!src) return '';
+    if (transCache[src]) return transCache[src];
+    queueAutoTranslate(p, field, src);
+    return src;
+}
+
+const pendingTranslations = new Set();
+async function translateArToEnClient(text) {
+    if (!text) return '';
+    if (transCache[text]) return transCache[text];
+    try {
+        const res = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=ar&tl=en&dt=t&q=${encodeURIComponent(text)}`);
+        if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data) && Array.isArray(data[0])) {
+                const translated = data[0].map(part => part[0]).join('').trim();
+                if (translated) {
+                    transCache[text] = translated;
+                    saveTransCache();
+                    return translated;
+                }
+            }
+        }
+    } catch(e) {}
+    try {
+        const res2 = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=ar|en`);
+        if (res2.ok) {
+            const data2 = await res2.json();
+            if (data2 && data2.responseData && data2.responseData.translatedText) {
+                const translated = data2.responseData.translatedText.trim();
+                transCache[text] = translated;
+                saveTransCache();
+                return translated;
+            }
+        }
+    } catch(e) {}
+    return text;
+}
+
+function queueAutoTranslate(p, field, src) {
+    const key = `${p.id}_${field}`;
+    if (pendingTranslations.has(key)) return;
+    pendingTranslations.add(key);
+    translateArToEnClient(src).then(translated => {
+        pendingTranslations.delete(key);
+        if (!translated || storeLang !== 'en') return;
+        const selector = field === 'name' ? `[data-trans-name="${p.id}"]` : `[data-trans-desc="${p.id}"]`;
+        document.querySelectorAll(selector).forEach(el => { el.textContent = translated; });
+        if (currentModalProduct && currentModalProduct.id === p.id) {
+            const modalEl = document.getElementById(field === 'name' ? 'modal-product-name' : 'modal-product-desc');
+            if (modalEl) modalEl.textContent = translated;
+        }
+    });
+}
+
+function toggleStoreLanguage() {
+    storeLang = storeLang === 'ar' ? 'en' : 'ar';
+    localStorage.setItem('belami_lang', storeLang);
+    applyStoreLanguage();
+}
+
+function applyStoreLanguage() {
+    const isEn = storeLang === 'en';
+    document.documentElement.lang = isEn ? 'en' : 'ar';
+    document.documentElement.dir = isEn ? 'ltr' : 'rtl';
+
+    const label = document.getElementById('lang-toggle-label');
+    if (label) label.textContent = isEn ? 'عربي' : 'EN';
+
+    // Update Hero
+    const heroTitle = document.querySelector('.hero-title');
+    const heroDesc = document.querySelector('.hero-desc');
+    if (heroTitle) heroTitle.textContent = isEn ? 'Belami: A Beautiful Legacy & Story...' : 'بيلامي إرثٌ جميل وقصةٌ تحكى..';
+    if (heroDesc) heroDesc.textContent = isEn ? 'When words fall short, Belami speaks' : 'عندما تعجز الكلمات تتحدث بيلامي';
+
+    // Update Home Category Cards
+    const catTitleMap = {
+        boxes: isEn ? 'Our Boxes' : 'بوكساتنا',
+        trays: isEn ? 'Our Trays' : 'صوانينا',
+        gifts: isEn ? 'Our Gifts' : 'هدايانا',
+        hospitality: isEn ? 'Hospitality' : 'ضيافتنا',
+        corporate: isEn ? 'Corporate Gifts' : 'هدايا الشركات',
+        sugar_free: isEn ? 'Sugar-Free' : 'خالية من السكر المضاف'
+    };
+    document.querySelectorAll('.menu-cat-card').forEach(card => {
+        const onclickAttr = card.getAttribute('onclick') || '';
+        const match = onclickAttr.match(/openCategoryView\('([^']+)'\)/);
+        if (match && catTitleMap[match[1]]) {
+            const h3 = card.querySelector('h3');
+            if (h3) h3.textContent = catTitleMap[match[1]];
+        }
+    });
+
+    const viewAllBtn = document.querySelector('#menu .btn-secondary');
+    if (viewAllBtn) viewAllBtn.textContent = isEn ? 'View All Products' : 'عرض جميع المنتجات';
+
+    const menuH2 = document.querySelector('#menu .section-header-boutique h2');
+    const menuP = document.querySelector('#menu .section-header-boutique p');
+    if (menuH2) menuH2.textContent = isEn ? 'Belami Chocolate Collection' : 'منتجات بيلامي للشوكولاتة';
+    if (menuP) menuP.textContent = isEn
+        ? 'Luxury Belgian chocolate boxes, hospitality trays, and curated gifts for every occasion'
+        : 'تشكيلة فاخرة من الشوكولاتة البلجيكية، صواني الضيافة، وبوكسات الهدايا المنسقة بعناية لجميع المناسبات';
+
+    const modalAddBtn = document.getElementById('modal-add-btn');
+    if (modalAddBtn && (!currentModalProduct || !currentModalProduct.isOutOfStock)) {
+        modalAddBtn.innerHTML = isEn ? 'Add to Cart <i class="fa-solid fa-bag-shopping"></i>' : 'إضافة إلى السلة <i class="fa-solid fa-bag-shopping"></i>';
+    }
+
+    applyStoreSettings();
+    renderProducts();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (storeLang === 'en') {
+        setTimeout(applyStoreLanguage, 50);
     }
 });
 
