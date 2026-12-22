@@ -31,25 +31,99 @@ setInterval(() => {
     }
 }, 20000); // Heartbeat every 20s
 
+function getVisitorSource() {
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const utm = (params.get('utm_source') || params.get('ref') || params.get('source') || '').toLowerCase();
+        const ref = (document.referrer || '').toLowerCase();
+        const combined = utm + ' ' + ref;
+        if (combined.includes('chefz') || combined.includes('thechefz')) return 'ذا شيفز (The Chefz)';
+        if (combined.includes('google.')) return 'بحث قوقل (Google)';
+        if (combined.includes('instagram') || combined.includes('l.instagram')) return 'انستقرام';
+        if (combined.includes('tiktok')) return 'تيك توك';
+        if (combined.includes('snapchat')) return 'سناب شات';
+        if (combined.includes('whatsapp') || combined.includes('wa.me')) return 'واتساب';
+        if (combined.includes('t.co') || combined.includes('twitter') || combined.includes('x.com')) return 'إكس (X)';
+        if (utm) return utm;
+        if (ref) {
+            try { return new URL(document.referrer).hostname; } catch(e) { return 'رابط خارجي'; }
+        }
+    } catch(e) {}
+    return 'دخول مباشر';
+}
+
+function getDeviceLabel() {
+    return /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '') ? 'جوال' : 'كمبيوتر';
+}
+
 async function trackVisitor() {
     try {
         if(sessionStorage.getItem('v_tracked')) return;
     } catch(e){}
+    const source = getVisitorSource();
+    const device = getDeviceLabel();
+    let ip = '-', city = 'غير محدد', country = 'غير محدد';
+
     try {
         const res = await fetch('https://ipapi.co/json/');
-        const data = await res.json();
+        if (res.ok) {
+            const data = await res.json();
+            if (data && !data.error) {
+                ip = data.ip || '-';
+                city = data.city || 'غير محدد';
+                country = data.country_name || 'غير محدد';
+            }
+        }
+    } catch(e) {}
+
+    if (ip === '-') {
+        try {
+            const res2 = await fetch('https://ipwho.is/');
+            if (res2.ok) {
+                const d2 = await res2.json();
+                if (d2 && d2.success !== false) {
+                    ip = d2.ip || '-';
+                    city = d2.city || 'غير محدد';
+                    country = d2.country || 'غير محدد';
+                }
+            }
+        } catch(e) {}
+    }
+
+    try {
         let visitors = await dbFetch('crm_visitors');
         if(!visitors || !Array.isArray(visitors)) visitors = [];
         visitors.push({
-            ip: data.ip || 'Unknown',
-            city: data.city || 'Unknown',
-            country: data.country_name || 'Unknown',
+            ip,
+            city,
+            country,
+            source,
+            device,
             time: new Date().toLocaleString('en-GB')
         });
         if(visitors.length > 500) visitors = visitors.slice(-500);
         await dbSave('crm_visitors', visitors);
-        sessionStorage.setItem('v_tracked', '1');
+        try { sessionStorage.setItem('v_tracked', '1'); } catch(e){}
     } catch(e) { console.log(e); }
+}
+
+async function trackLinkClick(channel) {
+    try {
+        if (typeof FIREBASE_DB_URL === 'undefined') return;
+        const clickEntry = {
+            channel: channel,
+            source: getVisitorSource(),
+            device: getDeviceLabel(),
+            time: new Date().toLocaleString('en-GB'),
+            ts: Date.now()
+        };
+        fetch(`${FIREBASE_DB_URL}/crm_click_logs.json`, {
+            method: 'POST',
+            keepalive: true,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(clickEntry)
+        }).catch(() => {});
+    } catch(e) {}
 }
 async function trackProductView(id) {
     try {

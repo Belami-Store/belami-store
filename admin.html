@@ -437,6 +437,29 @@ document.addEventListener('input', function(e) {
 
   <div class="page-content" id="page-crm">
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;flex-wrap:wrap;">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i class="fa-solid fa-magnifying-glass-chart"></i> مصادر ظهور بيلامي وزيارات المتصفح</div>
+          <button class="btn btn-outline btn-sm" onclick="renderCRM()"><i class="fa-solid fa-rotate-right"></i> تحديث</button>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="orders-table">
+            <thead><tr><th>المصدر</th><th>عدد الزوار</th></tr></thead>
+            <tbody id="crm-sources-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i class="fa-solid fa-arrow-pointer"></i> تتبع نقرات ذا شيفز والروابط</div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="orders-table">
+            <thead><tr><th>القناة / الرابط</th><th>النقرات</th><th>آخر نقرة</th></tr></thead>
+            <tbody id="crm-clicks-tbody"></tbody>
+          </table>
+        </div>
+      </div>
       <div class="card" style="grid-column: 1 / -1;">
         <div class="card-header"><div class="card-title"><i class="fa-solid fa-basket-shopping"></i> السلات المتروكة (مباشر)</div></div>
         <div style="overflow-x:auto;">
@@ -459,7 +482,7 @@ document.addEventListener('input', function(e) {
         <div class="card-header"><div class="card-title"><i class="fa-solid fa-earth-americas"></i> الزوار الفعليين (مباشر)</div></div>
         <div style="overflow-x:auto;">
           <table class="orders-table">
-            <thead><tr><th>IP</th><th>المدينة</th><th>الدولة</th><th>التاريخ</th></tr></thead>
+            <thead><tr><th>المدينة / الدولة</th><th>المصدر</th><th>الجهاز</th><th>التاريخ</th></tr></thead>
             <tbody id="crm-visitors-tbody"></tbody>
           </table>
         </div>
@@ -1286,13 +1309,70 @@ async function saveBanner(){
 async function renderCRM() {
   // Load Visitors
   let visitors = await dbGet('crm_visitors') || [];
-  visitors.reverse(); // newest first
-  document.getElementById('crm-visitors-tbody').innerHTML = visitors.length ? visitors.map(v=>`
+  if (!Array.isArray(visitors)) visitors = Object.values(visitors || {});
+  const revVisitors = [...visitors].reverse();
+
+  // Traffic Sources Breakdown
+  const sourceCounts = {};
+  visitors.forEach(v => {
+    const src = (v && v.source) ? v.source : 'غير مصنف (قديم)';
+    sourceCounts[src] = (sourceCounts[src] || 0) + 1;
+  });
+  const sourceList = Object.entries(sourceCounts).sort((a,b) => b[1] - a[1]);
+  const sourcesTbody = document.getElementById('crm-sources-tbody');
+  if (sourcesTbody) {
+    sourcesTbody.innerHTML = sourceList.length ? sourceList.map(([src, cnt]) => `
+      <tr>
+        <td style="font-weight:700;color:#1a1a2e;">${src}</td>
+        <td style="color:#1a7fbd;font-weight:900;">${cnt}</td>
+      </tr>
+    `).join('') : '<tr><td colspan="2" style="text-align:center;padding:20px;color:#8fa8c0;">لا توجد بيانات مصادر بعد</td></tr>';
+  }
+
+  // Click Tracking (The Chefz & Socials)
+  const clickLabels = {
+    thechefz: '🛵 ذا شيفز (The Chefz)',
+    whatsapp: '💬 واتساب',
+    instagram: '📸 انستقرام',
+    tiktok: '🎵 تيك توك',
+    snapchat: '👻 سناب شات',
+    twitter: '𝕏 إكس (تويتر)'
+  };
+  let clickLogsObj = await dbGet('crm_click_logs') || {};
+  let clickLogs = Array.isArray(clickLogsObj) ? clickLogsObj.filter(Boolean) : Object.values(clickLogsObj || {}).filter(Boolean);
+  const clickStats = {};
+  clickLogs.forEach(c => {
+    const ch = c.channel || 'other';
+    if (!clickStats[ch]) clickStats[ch] = { count: 0, last: c.time || '', ts: c.ts || 0 };
+    clickStats[ch].count += 1;
+    if ((c.ts || 0) >= clickStats[ch].ts) {
+      clickStats[ch].ts = c.ts || 0;
+      clickStats[ch].last = c.time || '';
+    }
+  });
+  const clicksTbody = document.getElementById('crm-clicks-tbody');
+  if (clicksTbody) {
+    const rows = Object.keys(clickLabels).map(ch => ({
+      ch,
+      label: clickLabels[ch],
+      count: clickStats[ch]?.count || 0,
+      last: clickStats[ch]?.last || '—'
+    })).sort((a,b) => b.count - a.count);
+    clicksTbody.innerHTML = rows.map(r => `
+      <tr>
+        <td style="font-weight:700;">${r.label}</td>
+        <td style="color:#c9a96e;font-weight:900;">${r.count}</td>
+        <td style="font-size:0.75rem;color:#8fa8c0;">${r.last}</td>
+      </tr>
+    `).join('');
+  }
+
+  document.getElementById('crm-visitors-tbody').innerHTML = revVisitors.length ? revVisitors.slice(0, 100).map(v=>`
     <tr>
-      <td style="font-family:monospace;font-size:0.85rem;color:#1a7fbd;">${v.ip}</td>
-      <td style="font-weight:700;">${v.city}</td>
-      <td>${v.country}</td>
-      <td style="font-size:0.75rem;color:#8fa8c0;">${v.time}</td>
+      <td><div style="font-weight:700;">${v.city||'غير محدد'}</div><div style="font-size:0.72rem;color:#8fa8c0;">${v.country||''} ${v.ip && v.ip!=='-' ? '· '+v.ip : ''}</div></td>
+      <td><span style="background:#f0f4f8;color:#1a7fbd;padding:2px 8px;border-radius:12px;font-size:0.74rem;font-weight:700;">${v.source||'دخول مباشر'}</span></td>
+      <td style="font-size:0.78rem;color:#555;">${v.device||'—'}</td>
+      <td style="font-size:0.75rem;color:#8fa8c0;">${v.time||''}</td>
     </tr>
   `).join('') : '<tr><td colspan="4" style="text-align:center;padding:20px;color:#8fa8c0;">لا توجد زيارات مسجلة</td></tr>';
 
